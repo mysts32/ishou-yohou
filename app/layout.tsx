@@ -37,7 +37,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja" className="bg-background">
-      <body className="antialiased">
+      <body className="antialiased font-sans">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
