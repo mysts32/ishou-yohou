@@ -1,0 +1,88 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CloudDrizzle, CloudSun, Heart, MapPin, Menu, RefreshCw, Search, Shirt, Sparkles, Sun, Umbrella, Wind, X } from 'lucide-react'
+
+type Location = { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string }
+type Forecast = { temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[]; weather_code: number[]; time: string[]; hourly: { time: string[]; temperature_2m: number[]; weather_code: number[] } }
+type Suggestion = { outfit: string; layer: string; reason: string; morning: string; noon: string; evening: string }
+
+const defaultLocation: Location = { name: '東京', admin1: '東京都', country: '日本', latitude: 35.6762, longitude: 139.6503, timezone: 'Asia/Tokyo' }
+const weatherNames: Record<number, string> = { 0: '快晴', 1: 'おおむね晴れ', 2: '晴れ時々くもり', 3: 'くもり', 45: '霧', 48: '霧氷', 51: '弱い霧雨', 53: '霧雨', 55: '強い霧雨', 61: '弱い雨', 63: '雨', 65: '強い雨', 71: '弱い雪', 73: '雪', 75: '強い雪', 80: 'にわか雨', 81: '雨がち', 82: '激しいにわか雨', 95: '雷雨' }
+
+function getSuggestion(high: number, low: number, rain: number): Suggestion {
+  const layer = low < 5 ? 'ダウンコート' : low < 11 ? 'ウールコート' : low < 16 ? 'ジャケット' : low < 21 ? 'カーディガン' : '羽織りなし'
+  const outfit = high < 8 ? 'あたたかいニットに、厚手のボトムスを合わせて。' : high < 15 ? '薄手ニットと長袖トップスのレイヤードがおすすめ。' : high < 21 ? 'ブラウスやシャツに、軽やかなボトムスを。' : '通気性のよい半袖トップスで涼しく。'
+  const reason = low < 12 ? `朝晩は${Math.round(low)}°Cまで冷え込む予報。日中との寒暖差に備えて、脱ぎ着しやすい重ね着が安心です。` : `日中は${Math.round(high)}°Cまで上がる見込み。気温に合わせて軽やかな素材を選ぶと快適に過ごせそう。`
+  return { outfit, layer, reason, morning: low < 12 ? '朝は冷えるので、アウターを忘れずに。' : '朝は軽い羽織りがあると安心。', noon: high > 23 ? '日差しに備えて、涼しい素材を。' : '日中はアウターを手に持って調整。', evening: low < 14 ? '帰り道は冷えそう。アウターを着て。' : '夜も過ごしやすい気温になりそう。' }
+}
+
+function WeatherIcon({ code, className = '' }: { code: number; className?: string }) {
+  if (code >= 51 && code <= 82) return <CloudDrizzle aria-hidden="true" className={className} />
+  if (code >= 3 && code <= 48) return <CloudSun aria-hidden="true" className={className} />
+  return <Sun aria-hidden="true" className={className} />
+}
+
+function LocationDialog({ onClose, onSelect }: { onClose: () => void; onSelect: (location: Location) => void }) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<Location[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  async function search(event: React.FormEvent) {
+    event.preventDefault()
+    if (query.trim().length < 2) { setError('2文字以上で入力してください。'); return }
+    setLoading(true); setError('')
+    try {
+      const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=8&language=ja&format=json`)
+      if (!response.ok) throw new Error()
+      const data = await response.json()
+      setResults(data.results ?? [])
+      if (!data.results?.length) setError('地域が見つかりませんでした。別のキーワードをお試しください。')
+    } catch { setError('地域を検索できませんでした。通信環境をご確認ください。') }
+    finally { setLoading(false) }
+  }
+  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="location-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div className="dialog-head"><div><span className="eyebrow">LOCATION</span><h2 id="dialog-title">地域を設定</h2></div><button className="icon-button" aria-label="閉じる" onClick={onClose}><X size={19}/></button></div><form className="search-form" onSubmit={search}><label className="sr-only" htmlFor="location-search">地域名</label><Search size={18}/><input id="location-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="都市名・地域名を入力" autoFocus/><button className="button button-primary" disabled={loading}>{loading ? '検索中…' : '検索'}</button></form>{error && <p className="inline-error" role="status">{error}</p>}<div className="search-results">{results.map((item) => <button className="result-row" key={`${item.latitude}-${item.longitude}`} onClick={() => onSelect(item)}><MapPin size={17}/><span><strong>{item.name}</strong><small>{[item.admin1, item.country].filter(Boolean).join(' · ')}</small></span><span className="result-arrow">→</span></button>)}</div><p className="dialog-footnote">地域データ：Open-Meteo Geocoding API</p></section></div>
+}
+
+function Header({ page, setPage, onLogin }: { page: string; setPage: (page: string) => void; onLogin: () => void }) {
+  return <header className="site-header"><a className="brand" href="#home" onClick={(e) => { e.preventDefault(); setPage('home') }}><span className="brand-mark"><CloudSun size={21}/></span><span>衣装予報<small>WEAR THE WEATHER</small></span></a><nav className="main-nav" aria-label="メインナビゲーション"><button className={page === 'home' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('home')}>今日の予報</button><button className={page === 'favorites' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('favorites')}>お気に入り</button></nav><button className="login-link" onClick={onLogin}><span className="avatar">M</span><span>ログイン</span><ChevronDown size={14}/></button><button className="mobile-menu" aria-label="メニュー"><Menu size={21}/></button></header>
+}
+
+function AuthNotice({ mode, onChange }: { mode: 'login' | 'signup'; onChange: (mode: 'login' | 'signup' | null) => void }) {
+  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onChange(null) }}><section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="icon-button auth-close" aria-label="閉じる" onClick={() => onChange(null)}><X size={19}/></button><div className="auth-emblem"><Bookmark size={22}/></div><span className="eyebrow">YOUR PERSONAL FORECAST</span><h2 id="auth-title">{mode === 'login' ? 'おかえりなさい' : 'アカウントを作成'}</h2><p>お気に入り地域を保存するには、アカウント連携が必要です。</p><label>メールアドレス<input type="email" placeholder="you@example.com" disabled/></label><label>パスワード<input type="password" placeholder="8文字以上" disabled/></label><button className="button button-primary full-width" disabled>{mode === 'login' ? 'ログイン' : '新規登録'}</button><p className="setup-note">Supabase未接続のため、認証機能はまだ利用できません。</p><button className="text-button" onClick={() => onChange(mode === 'login' ? 'signup' : 'login')}>{mode === 'login' ? 'アカウントをお持ちでない方はこちら' : 'すでに登録済みの方はこちら'}</button></section></div>
+}
+
+export default function WardrobeApp() {
+  const [location, setLocation] = useState<Location>(defaultLocation)
+  const [forecast, setForecast] = useState<Forecast | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [showLocation, setShowLocation] = useState(false)
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null)
+  const [page, setPage] = useState('home')
+  const [favorites, setFavorites] = useState<Location[]>([])
+  useEffect(() => { try { const saved = localStorage.getItem('wardrobe-location-v1'); if (saved) setLocation(JSON.parse(saved)) } catch { /* Ignore malformed local preference. */ } }, [])
+  const fetchForecast = useCallback(async (place: Location) => {
+    setLoading(true); setError('')
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&hourly=temperature_2m,weather_code&forecast_days=1&timezone=${encodeURIComponent(place.timezone || 'auto')}`
+      const response = await fetch(url)
+      if (!response.ok) throw new Error()
+      setForecast(await response.json())
+    } catch { setError('天気情報を取得できませんでした。時間をおいて再度お試しください。') }
+    finally { setLoading(false) }
+  }, [])
+  useEffect(() => { fetchForecast(location) }, [location, fetchForecast])
+  const suggestion = useMemo(() => forecast ? getSuggestion(forecast.temperature_2m_max[0], forecast.temperature_2m_min[0], forecast.precipitation_probability_max[0]) : getSuggestion(19, 11, 20), [forecast])
+  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
+  const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
+  const high = forecast?.temperature_2m_max[0]
+  const low = forecast?.temperature_2m_min[0]
+  const hourlyTemps = forecast?.hourly.temperature_2m ?? []
+  const hourlyTimes = forecast?.hourly.time ?? []
+  const periods = [{ label: '朝', time: '08:00', advice: suggestion.morning, icon: 'morning' }, { label: '昼', time: '13:00', advice: suggestion.noon, icon: 'noon' }, { label: '夜', time: '20:00', advice: suggestion.evening, icon: 'evening' }]
+  const periodTemp = (time: string) => { const target = Number(time.slice(0, 2)); const idx = hourlyTimes.findIndex((value) => new Date(value).getHours() === target); return idx >= 0 ? Math.round(hourlyTemps[idx]) : null }
+  const weatherCode = forecast?.weather_code[0] ?? 1
+  const isFavorite = favorites.some((item) => item.latitude === location.latitude && item.longitude === location.longitude)
+  return <div className="app-shell"><Header page={page} setPage={setPage} onLogin={() => setAuthMode('login')}/><main className="main-content">{page === 'home' ? <><div className="page-heading"><div><div className="eyebrow">YOUR DAILY WEATHER & STYLE</div><h1>今日の服装予報<span className="heading-dot">.</span></h1><p className="date-line">{dateLabel} <span className="date-separator">/</span> 気温に合わせて、心地よい一日を。</p></div><button className="button button-outline location-button" onClick={() => setShowLocation(true)}><MapPin size={16}/>{location.name}<span className="location-admin">{location.admin1 || location.country}</span><ChevronDown size={15}/></button></div>{error && <div className="error-banner" role="alert"><span>{error}</span><button className="button button-outline" onClick={() => fetchForecast(location)}><RefreshCw size={15}/>再取得</button></div>}<section className="top-grid" aria-label="今日の天気と服装"><article className="weather-card"><div className="card-topline"><span className="section-kicker">TODAY&apos;S WEATHER</span><button className="refresh-button" aria-label="天気を再取得" onClick={() => fetchForecast(location)}><RefreshCw size={15}/></button></div><div className="weather-main"><div><div className="weather-description">{loading ? '天気を確認中' : weatherNames[weatherCode] || 'くもり'}</div><div className="temperature-range"><strong>{loading ? '—' : Math.round(high ?? 0)}°</strong><span className="temp-divider">/</span><span>{loading ? '—' : Math.round(low ?? 0)}°</span></div></div><div className="weather-art"><div className="sun-disc"/><CloudSun size={67} strokeWidth={1.25}/></div></div><div className="weather-metrics"><div className="metric"><span><ArrowUp size={14}/>最高気温</span><strong>{loading ? '—' : `${Math.round(high ?? 0)}°`}</strong></div><div className="metric"><span><ArrowDown size={14}/>最低気温</span><strong>{loading ? '—' : `${Math.round(low ?? 0)}°`}</strong></div><div className="metric"><span><Umbrella size={14}/>降水確率</span><strong>{loading ? '—' : `${forecast?.precipitation_probability_max[0] ?? 0}%`}</strong></div></div><div className="weather-source"><span className="live-dot"/> Open-Meteo · {location.name}</div></article><article className="outfit-card"><div className="outfit-head"><div><div className="section-kicker">TODAY&apos;S OUTFIT</div><h2>きょうのおすすめ</h2></div><span className="ai-badge"><Sparkles size={13}/>STYLE NOTE</span></div><div className="outfit-feature"><div className="hanger-icon"><Shirt size={30} strokeWidth={1.4}/></div><div><span className="feature-label">COORDINATE</span><p className="outfit-copy">{suggestion.outfit}</p></div></div><div className="outerwear-row"><div className="outerwear-icon"><Wind size={18}/></div><div><span className="feature-label">おすすめのアウター</span><strong>{suggestion.layer}</strong></div><span className="layer-status">{suggestion.layer === '羽織りなし' ? '不要' : 'あると安心'}</span></div><div className="reason-box"><span className="reason-mark"><Sparkles size={14}/></span><p>{suggestion.reason}</p></div><div className="suggestion-note">気温に合わせたスタイルの目安です</div></article></section><section className="daypart-section"><div className="section-heading"><div><span className="section-kicker">THROUGH THE DAY</span><h2>時間帯別の気温・服装アドバイス</h2></div><span className="temperature-unit">気温 <span>°C</span></span></div><div className="daypart-grid">{periods.map((period, index) => <article className="daypart-card" key={period.label}><div className="daypart-top"><div className={`daypart-icon ${period.icon}`}>{index === 0 ? <Sun size={19}/> : index === 1 ? <CloudSun size={20}/> : <CloudDrizzle size={19}/>}</div><div className="daypart-title"><strong>{period.label}</strong><span>{period.time}</span></div><span className="daypart-temperature">{loading ? '—' : `${periodTemp(period.time) ?? (index === 0 ? low : index === 1 ? high : low)}°`}</span></div><p>{period.advice}</p></article>)}</div></section><section className="bottom-bar"><div className="bottom-copy"><span className="bottom-icon"><Heart size={16}/></span><span><strong>よく見る地域を保存</strong><small>お気に入りに登録して、いつでもすぐにチェック。</small></span></div><button className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'} onClick={() => isFavorite ? setFavorites(favorites.filter((item) => item.latitude !== location.latitude)) : setAuthMode('login')}>{isFavorite ? <><Check size={16}/>登録済み</> : <><Bookmark size={15}/>お気に入りに追加</>}</button></section><footer className="app-footer"><span>服選びに、天気のヒントを。</span><span>WEAR THE WEATHER <span className="footer-dot">·</span> OPEN-METEO</span></footer></> : <section className="favorites-page"><div className="eyebrow">YOUR SAVED PLACES</div><h1>お気に入り</h1><p className="favorites-intro">よく見る地域を登録して、いつでも確認できます。</p><div className="favorites-panel">{favorites.length ? favorites.map((item) => <div className="favorite-row" key={item.latitude}><span className="fav-pin"><MapPin size={18}/></span><span className="fav-name"><strong>{item.name}</strong><small>{item.admin1 || item.country}</small></span><button className="button button-outline" onClick={() => selectLocation(item)}>この地域を見る</button><button className="icon-button" aria-label={`${item.name}を削除`} onClick={() => setFavorites(favorites.filter((fav) => fav.latitude !== item.latitude))}><X size={17}/></button></div>) : <div className="favorites-empty"><div className="empty-icon"><Heart size={22}/></div><h2>まだ地域がありません</h2><p>ログインすると、お気に入り地域を保存できます。</p><button className="button button-primary" onClick={() => setAuthMode('login')}><Bookmark size={15}/>ログインして登録</button></div>}</div></section>}</main>{showLocation && <LocationDialog onClose={() => setShowLocation(false)} onSelect={selectLocation}/ >}{authMode && <AuthNotice mode={authMode} onChange={setAuthMode}/>}</div>
+}
