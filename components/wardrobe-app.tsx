@@ -86,7 +86,7 @@ export default function WardrobeApp() {
     finally { setLoading(false) }
   }, [])
   useEffect(() => { fetchForecast(location) }, [location, fetchForecast])
-  const suggestion = useMemo(() => forecast ? getSuggestion(forecast.temperature_2m_max[0], forecast.temperature_2m_min[0], forecast.precipitation_probability_max[0]) : getSuggestion(19, 11, 20), [forecast])
+  const suggestion = useMemo(() => forecast ? getSuggestion(forecast.daily.temperature_2m_max[0], forecast.daily.temperature_2m_min[0], forecast.daily.precipitation_probability_max[0]) : getSuggestion(19, 11, 20), [forecast])
   const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
   const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
   const high = forecast?.temperature_2m_max[0]
