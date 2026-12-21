@@ -4,7 +4,20 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CloudDrizzle, CloudSun, Heart, MapPin, Menu, RefreshCw, Search, Shirt, Sparkles, Sun, Umbrella, Wind, X } from 'lucide-react'
 
 type Location = { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string }
-type Forecast = { temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[]; weather_code: number[]; time: string[]; hourly: { time: string[]; temperature_2m: number[]; weather_code: number[] } }
+type Forecast = {
+  daily: {
+    temperature_2m_max: number[]
+    temperature_2m_min: number[]
+    precipitation_probability_max: number[]
+    weather_code: number[]
+    time: string[]
+  }
+  hourly: {
+    time: string[]
+    temperature_2m: number[]
+    weather_code: number[]
+  }
+}
 type Suggestion = { outfit: string; layer: string; reason: string; morning: string; noon: string; evening: string }
 
 const defaultLocation: Location = { name: '東京', admin1: '東京都', country: '日本', latitude: 35.6762, longitude: 139.6503, timezone: 'Asia/Tokyo' }
