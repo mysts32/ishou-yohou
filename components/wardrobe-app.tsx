@@ -20,6 +20,7 @@ type Forecast = {
   }
 }
 type Suggestion = { outfit: string; layer: string; reason: string; morning: string; noon: string; evening: string }
+type Page = 'home' | 'favorites'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -108,8 +109,8 @@ function Header({
   onLogin: () => void
   user: { id: string; email?: string } | null
   onLogout: () => void
-  page: string
-  setPage: (page: string) => void
+  page: Page
+  setPage: (page: Page) => void
 }) {
   return (
     <header className="site-header">
@@ -249,6 +250,7 @@ export default function WardrobeApp() {
   const [error, setError] = useState('')
   const [showLocation, setShowLocation] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null)
+  const [page, setPage] = useState<Page>('home')
   const [favorites, setFavorites] = useState<Location[]>([])
   const [favoriteError, setFavoriteError] = useState('')
   const [favoriteLoading, setFavoriteLoading] = useState(false)
@@ -350,6 +352,7 @@ export default function WardrobeApp() {
     }
 
     setAuthMode(null)
+    setPage('home')
   }
 
   const toggleFavorite = async () => {
@@ -424,7 +427,7 @@ export default function WardrobeApp() {
     return getSuggestion(high, low, typeof rain === 'number' && Number.isFinite(rain) ? rain : 0)
   }, [forecast])
 
-  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false) }
+  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
   const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
   const high = forecast?.daily?.temperature_2m_max?.[0]
   const low = forecast?.daily?.temperature_2m_min?.[0]
@@ -454,6 +457,8 @@ return (
           {favoriteError}
         </p>
       )}
+      {page === 'home' ? (
+        <>
           <div className="page-heading">
             <div>
               <div className="eyebrow">YOUR DAILY WEATHER & STYLE</div>
@@ -626,6 +631,39 @@ return (
     </div>
   </section>
 )}
+        </>
+      ) : (
+        <section className="favorite-list" aria-labelledby="favorites-title">
+          <div className="page-heading">
+            <div>
+              <div className="eyebrow">YOUR SAVED PLACES</div>
+              <h1 id="favorites-title">お気に入り</h1>
+              <p className="date-line">よく見る地域を登録して、いつでも確認できます。</p>
+            </div>
+          </div>
+
+          {favorites.length > 0 ? (
+            <div className="favorite-items">
+              {favorites.map((item) => (
+                <button
+                  key={`${item.latitude}-${item.longitude}`}
+                  className="button button-outline"
+                  onClick={() => selectLocation(item)}
+                >
+                  <MapPin size={15} />
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="date-line">
+              {user
+                ? 'お気に入りに登録した地域はまだありません。「今日の予報」から地域を保存できます。'
+                : 'ログインすると、お気に入り地域を保存できます。'}
+            </p>
+          )}
+        </section>
+      )}
           <footer className="app-footer">
             <span>服選びに、天気のヒントを。</span>
             <span>WEAR THE WEATHER <span className="footer-dot">·</span> OPEN-METEO</span>
