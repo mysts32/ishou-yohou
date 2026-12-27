@@ -582,7 +582,7 @@ return (
             </div>
             <button
               className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'}
-              onClick={() => isFavorite ? setFavorites(favorites.filter((item) => item.latitude !== location.latitude)) : setAuthMode('login')}
+             onClick={() => isFavorite ? handleRemoveFavorite(location) : handleAddFavorite()}
             >
               {isFavorite ? <><Check size={16}/>登録済み</> : <><Bookmark size={15}/>お気に入りに追加</>}
             </button>
