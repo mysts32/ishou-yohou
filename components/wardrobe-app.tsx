@@ -98,28 +98,17 @@ function LocationDialog({ onClose, onSelect }: { onClose: () => void; onSelect: 
 
 
 function Header({
-  page,
-  setPage,
   onLogin,
   user,
   onLogout,
 }: {
-  page: string
-  setPage: (page: string) => void
   onLogin: () => void
   user: { id: string; email?: string } | null
   onLogout: () => void
 }) {
   return (
     <header className="site-header">
-      <a
-        className="brand"
-        href="#home"
-        onClick={(e) => {
-          e.preventDefault()
-          setPage('home')
-        }}
-      >
+      <a className="brand" href="/">
         <span className="brand-mark">
           <CloudSun size={21} />
         </span>
@@ -128,21 +117,6 @@ function Header({
           <small>WEAR THE WEATHER</small>
         </span>
       </a>
-
-      <nav className="main-nav" aria-label="メインナビゲーション">
-        <button
-          className={page === 'home' ? 'nav-link active' : 'nav-link'}
-          onClick={() => setPage('home')}
-        >
-          今日の予報
-        </button>
-        <button
-          className={page === 'favorites' ? 'nav-link active' : 'nav-link'}
-          onClick={() => setPage('favorites')}
-        >
-          お気に入り
-        </button>
-      </nav>
 
       {user ? (
         <div className="login-link">
@@ -253,13 +227,15 @@ export default function WardrobeApp() {
   const [error, setError] = useState('')
   const [showLocation, setShowLocation] = useState(false)
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null)
-  const [page, setPage] = useState('home')
   const [favorites, setFavorites] = useState<Location[]>([])
-  const [favoriteMessage, setFavoriteMessage] = useState('')
+  const [favoriteError, setFavoriteError] = useState('')
   const [favoriteLoading, setFavoriteLoading] = useState(false)
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-    useEffect(() => {
+  const isFavorite = favorites.some(
+    (item) => item.latitude === location.latitude && item.longitude === location.longitude
+  )
+  useEffect(() => {
     let mounted = true
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -291,6 +267,8 @@ export default function WardrobeApp() {
   useEffect(() => {
     if (authLoading) return
 
+    setFavoriteError('')
+
     if (!user) {
       setFavorites([])
       return
@@ -305,13 +283,11 @@ export default function WardrobeApp() {
         .select('location_name, latitude, longitude')
         .eq('user_id', userId)
 
-if (error) {
-  console.error('お気に入りの取得に失敗しました:', error.message)
-  if (mounted) {
-    setFavoriteMessage('お気に入りを読み込めませんでした。')
-  }
-  return
-}
+      if (error) {
+        console.error('お気に入りの取得に失敗しました:', error.message)
+        if (mounted) setFavoriteError('お気に入りを読み込めませんでした。')
+        return
+      }
 
       if (mounted && data) {
         setFavorites(
@@ -352,42 +328,64 @@ if (error) {
     }
 
     setAuthMode(null)
-    setPage('home')
-  }
-  // お気に入りに追加
-const handleAddFavorite = async () => {
-  if (!user) {
-    setAuthMode('login')
-    return
   }
 
-  if (isFavorite || favoriteLoading) return
-
-  setFavoriteLoading(true)
-  setFavoriteMessage('')
-
-  try {
-    const { error } = await supabase
-      .from('favorite_locations')
-      .insert({
-        user_id: user.id,
-        location_name: location.name,
-        latitude: location.latitude,
-        longitude: location.longitude,
-      })
-
-    if (error) {
-      console.error('お気に入りの登録に失敗しました:', error.message)
-      setFavoriteMessage('お気に入りを登録できませんでした。')
+  const toggleFavorite = async () => {
+    if (!user) {
+      setAuthMode('login')
       return
     }
+    if (favoriteLoading) return
 
-    setFavorites((current) => [...current, location])
-    setFavoriteMessage('お気に入りに登録しました。')
-  } finally {
-    setFavoriteLoading(false)
+    const userId = user.id
+    setFavoriteLoading(true)
+    setFavoriteError('')
+
+    try {
+      if (isFavorite) {
+        const { error } = await supabase
+          .from('favorite_locations')
+          .delete()
+          .eq('user_id', userId)
+          .eq('latitude', location.latitude)
+          .eq('longitude', location.longitude)
+
+        if (error) {
+          console.error('お気に入りの削除に失敗しました:', error.message)
+          setFavoriteError('お気に入りを削除できませんでした。')
+        } else {
+          setFavorites((current) =>
+            current.filter(
+              (item) =>
+                item.latitude !== location.latitude ||
+                item.longitude !== location.longitude
+            )
+          )
+        }
+      } else {
+        const { error } = await supabase
+          .from('favorite_locations')
+          .insert({
+            user_id: userId,
+            location_name: location.name,
+            latitude: location.latitude,
+            longitude: location.longitude,
+          })
+
+        if (error) {
+          console.error('お気に入りの登録に失敗しました:', error.message)
+          setFavoriteError('お気に入りを登録できませんでした。')
+        } else {
+          setFavorites((current) => [...current, location])
+        }
+      }
+    } catch (error) {
+      console.error('お気に入りの更新に失敗しました:', error)
+      setFavoriteError('お気に入りを更新できませんでした。')
+    } finally {
+      setFavoriteLoading(false)
+    }
   }
-}
 
   const suggestion = useMemo(() => {
     const high = forecast?.daily?.temperature_2m_max?.[0]
@@ -404,42 +402,7 @@ const handleAddFavorite = async () => {
     return getSuggestion(high, low, typeof rain === 'number' && Number.isFinite(rain) ? rain : 0)
   }, [forecast])
 
-  // お気に入りから削除
-  const handleRemoveFavorite = async (place: Location) => {
-    if (!user || favoriteLoading) return
-
-    setFavoriteLoading(true)
-    setFavoriteMessage('')
-
-    try {
-      const { error } = await supabase
-        .from('favorite_locations')
-        .delete()
-        .eq('user_id', user.id)
-        .eq('latitude', place.latitude)
-        .eq('longitude', place.longitude)
-
-      if (error) {
-        console.error('お気に入りの削除に失敗しました:', error.message)
-        setFavoriteMessage('お気に入りを削除できませんでした。')
-        return
-      }
-
-      setFavorites((current) =>
-        current.filter(
-          (item) =>
-            item.latitude !== place.latitude ||
-            item.longitude !== place.longitude
-        )
-      )
-
-      setFavoriteMessage('お気に入りから削除しました。')
-    } finally {
-      setFavoriteLoading(false)
-    }
-  }
-
-  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
+  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false) }
   const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
   const high = forecast?.daily?.temperature_2m_max?.[0]
   const low = forecast?.daily?.temperature_2m_min?.[0]
@@ -453,25 +416,20 @@ const handleAddFavorite = async () => {
     return typeof temp === 'number' && Number.isFinite(temp) ? Math.round(temp) : null
   }
   const weatherCode = forecast?.daily?.weather_code?.[0] ?? 1
-  const isFavorite = favorites.some((item) => item.latitude === location.latitude && item.longitude === location.longitude)  
-  
+
 return (
   <div className="app-shell">
     <Header
-      page={page}
-      setPage={setPage}
       onLogin={() => setAuthMode('login')}
       user={user}
       onLogout={handleLogout}
     />
     <main className="main-content">
-    {favoriteMessage && (
-  <p className="favorite-message" role="status">
-    {favoriteMessage}
-  </p>
-)}
-      {page === 'home' ? (
-        <>
+      {favoriteError && (
+        <p className="favorite-error" role="alert">
+          {favoriteError}
+        </p>
+      )}
           <div className="page-heading">
             <div>
               <div className="eyebrow">YOUR DAILY WEATHER & STYLE</div>
@@ -607,64 +565,25 @@ return (
               </span>
             </div>
           <button
-  className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'}
-  onClick={() => isFavorite ? handleRemoveFavorite(location) : handleAddFavorite()}
-  disabled={favoriteLoading}
->
-  {favoriteLoading ? (
-    '登録中…'
-  ) : isFavorite ? (
-    <><Check size={16}/>登録済み</>
-  ) : (
-    <><Bookmark size={15}/>お気に入りに追加</>
-  )}
-</button>
+            className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'}
+            onClick={toggleFavorite}
+            disabled={favoriteLoading}
+            aria-label={isFavorite ? 'お気に入りから削除' : 'お気に入りに追加'}
+          >
+            {favoriteLoading ? (
+              '更新中…'
+            ) : isFavorite ? (
+              <><Check size={16}/>登録済み</>
+            ) : (
+              <><Bookmark size={15}/>お気に入りに追加</>
+            )}
+          </button>
           </section>
 
           <footer className="app-footer">
             <span>服選びに、天気のヒントを。</span>
             <span>WEAR THE WEATHER <span className="footer-dot">·</span> OPEN-METEO</span>
           </footer>
-        </>
-      ) : (
-        <section className="favorites-page">
-          <div className="eyebrow">YOUR SAVED PLACES</div>
-          <h1>お気に入り</h1>
-          <p className="favorites-intro">よく見る地域を登録して、いつでも確認できます。</p>
-          <div className="favorites-panel">
-            {favorites.length ? (
-              favorites.map((item) => (
-                  <div className="favorite-row" key={`${item.latitude}-${item.longitude}`}>
-                  <span className="fav-pin"><MapPin size={18}/></span>
-                  <span className="fav-name">
-                    <strong>{item.name}</strong>
-                    <small>{item.admin1 || item.country}</small>
-                  </span>
-                  <button className="button button-outline" onClick={() => selectLocation(item)}>
-                    この地域を見る
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`${item.name}を削除`}
-                    onClick={() => handleRemoveFavorite(item)}
-                  >
-                    <X size={17}/>
-                  </button>
-                </div>
-              ))
-            ) : (
-              <div className="favorites-empty">
-                <div className="empty-icon"><Heart size={22}/></div>
-                <h2>まだ地域がありません</h2>
-                <p>ログインすると、お気に入り地域を保存できます。</p>
-                <button className="button button-primary" onClick={() => setAuthMode('login')}>
-                  <Bookmark size={15}/>ログインして登録
-                </button>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
     </main>
 
     {showLocation && (
