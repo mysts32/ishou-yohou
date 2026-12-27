@@ -444,6 +444,11 @@ return (
       onLogout={handleLogout}
     />
     <main className="main-content">
+    {favoriteMessage && (
+  <p className="favorite-message" role="status">
+    {favoriteMessage}
+  </p>
+)}
       {page === 'home' ? (
         <>
           <div className="page-heading">
