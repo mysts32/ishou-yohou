@@ -255,6 +255,7 @@ export default function WardrobeApp() {
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null)
   const [page, setPage] = useState('home')
   const [favorites, setFavorites] = useState<Location[]>([])
+  const [favoriteMessage, setFavoriteMessage] = useState('')
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
     useEffect(() => {
