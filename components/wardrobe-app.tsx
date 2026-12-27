@@ -100,8 +100,81 @@ function Header({ page, setPage, onLogin }: { page: string; setPage: (page: stri
   return <header className="site-header"><a className="brand" href="#home" onClick={(e) => { e.preventDefault(); setPage('home') }}><span className="brand-mark"><CloudSun size={21}/></span><span>衣装予報<small>WEAR THE WEATHER</small></span></a><nav className="main-nav" aria-label="メインナビゲーション"><button className={page === 'home' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('home')}>今日の予報</button><button className={page === 'favorites' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('favorites')}>お気に入り</button></nav><button className="login-link" onClick={onLogin}><span className="avatar">M</span><span>ログイン</span><ChevronDown size={14}/></button><button className="mobile-menu" aria-label="メニュー"><Menu size={21}/></button></header>
 }
 
+
 function AuthNotice({ mode, onChange }: { mode: 'login' | 'signup'; onChange: (mode: 'login' | 'signup' | null) => void }) {
-  return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onChange(null) }}><section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title"><button className="icon-button auth-close" aria-label="閉じる" onClick={() => onChange(null)}><X size={19}/></button><div className="auth-emblem"><Bookmark size={22}/></div><span className="eyebrow">YOUR PERSONAL FORECAST</span><h2 id="auth-title">{mode === 'login' ? 'おかえりなさい' : 'アカウントを作成'}</h2><p>お気に入り地域を保存するには、アカウント連携が必要です。</p><label>メールアドレス<input type="email" placeholder="you@example.com" disabled/></label><label>パスワード<input type="password" placeholder="8文字以上" disabled/></label><button className="button button-primary full-width" disabled>{mode === 'login' ? 'ログイン' : '新規登録'}</button><p className="setup-note">Supabase未接続のため、認証機能はまだ利用できません。</p><button className="text-button" onClick={() => onChange(mode === 'login' ? 'signup' : 'login')}>{mode === 'login' ? 'アカウントをお持ちでない方はこちら' : 'すでに登録済みの方はこちら'}</button></section></div>
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setLoading(true)
+    setMessage('')
+
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+        })
+
+        if (error) throw error
+
+        if (data.session) {
+          onChange(null)
+        } else {
+          setMessage('確認メールを送信しました。メールをご確認ください。')
+        }
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        })
+
+        if (error) throw error
+        onChange(null)
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : '認証に失敗しました。')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onChange(null) }}>
+      <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <button className="icon-button auth-close" aria-label="閉じる" onClick={() => onChange(null)}>
+          <X size={19}/>
+        </button>
+        <div className="auth-emblem"><Bookmark size={22}/></div>
+        <span className="eyebrow">YOUR PERSONAL FORECAST</span>
+        <h2 id="auth-title">{mode === 'login' ? 'おかえりなさい' : 'アカウントを作成'}</h2>
+        <p>お気に入り地域を保存するには、アカウント連携が必要です。</p>
+
+        <form onSubmit={handleSubmit}>
+          <label>
+            メールアドレス
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required />
+          </label>
+          <label>
+            パスワード
+            <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8文字以上" minLength={8} required />
+          </label>
+          <button className="button button-primary full-width" type="submit" disabled={loading}>
+            {loading ? '処理中…' : mode === 'login' ? 'ログイン' : '新規登録'}
+          </button>
+        </form>
+
+        {message && <p className="setup-note" role="status">{message}</p>}
+
+        <button className="text-button" onClick={() => onChange(mode === 'login' ? 'signup' : 'login')}>
+          {mode === 'login' ? 'アカウントをお持ちでない方はこちら' : 'すでに登録済みの方はこちら'}
+        </button>
+      </section>
+    </div>
+  )
 }
 
 export default function WardrobeApp() {
