@@ -183,6 +183,13 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 @media (max-width: 760px) {
   .site-header { height: 66px; padding: 0 18px; }
   .brand { font-size: 15px; }
+  .header-nav {
+  gap: 14px;
+}
+
+.header-nav button {
+  font-size: 11px;
+}
   .brand-mark { width: 34px; height: 34px; }
   .login-link { padding-right: 0; }
   .login-link > span:not(.avatar), .login-link > svg { display: none; }
