@@ -303,10 +303,13 @@ export default function WardrobeApp() {
         .select('location_name, latitude, longitude')
         .eq('user_id', user.id)
 
-      if (error) {
-        console.error('お気に入りの取得に失敗しました:', error.message)
-        return
-      }
+if (error) {
+  console.error('お気に入りの取得に失敗しました:', error.message)
+  if (mounted) {
+    setFavoriteMessage('お気に入りを読み込めませんでした。')
+  }
+  return
+}
 
       if (mounted && data) {
         setFavorites(
