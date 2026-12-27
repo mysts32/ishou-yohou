@@ -349,6 +349,61 @@ export default function WardrobeApp() {
     setAuthMode(null)
     setPage('home')
   }
+    // お気に入りに追加
+  const handleAddFavorite = async () => {
+    if (!user) {
+      setAuthMode('login')
+      return
+    }
+
+    if (isFavorite) return
+
+    const { error } = await supabase
+      .from('favorite_locations')
+      .insert({
+        user_id: user.id,
+        location_name: location.name,
+        latitude: location.latitude,
+        longitude: location.longitude,
+      })
+
+    if (error) {
+      console.error('お気に入りの登録に失敗しました:', error.message)
+      setFavoriteMessage('お気に入りを登録できませんでした。')
+      return
+    }
+
+    setFavorites((current) => [...current, location])
+    setFavoriteMessage('お気に入りに登録しました。')
+  }
+
+  // お気に入りから削除
+  const handleRemoveFavorite = async (place: Location) => {
+    if (!user) return
+
+    const { error } = await supabase
+      .from('favorite_locations')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('latitude', place.latitude)
+      .eq('longitude', place.longitude)
+
+    if (error) {
+      console.error('お気に入りの削除に失敗しました:', error.message)
+      setFavoriteMessage('お気に入りを削除できませんでした。')
+      return
+    }
+
+    setFavorites((current) =>
+      current.filter(
+        (item) =>
+          item.latitude !== place.latitude ||
+          item.longitude !== place.longitude
+      )
+    )
+
+    setFavoriteMessage('お気に入りから削除しました。')
+  }
   const suggestion = useMemo(() => {
     const high = forecast?.daily?.temperature_2m_max?.[0]
     const low = forecast?.daily?.temperature_2m_min?.[0]
