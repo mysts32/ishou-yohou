@@ -186,6 +186,8 @@ export default function WardrobeApp() {
   const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null)
   const [page, setPage] = useState('home')
   const [favorites, setFavorites] = useState<Location[]>([])
+  const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
+  const [authLoading, setAuthLoading] = useState(true)
   useEffect(() => { try { const saved = localStorage.getItem('wardrobe-location-v1'); if (saved) setLocation(JSON.parse(saved)) } catch { /* Ignore malformed local preference. */ } }, [])
   const fetchForecast = useCallback(async (place: Location) => {
     setLoading(true); setError('')
