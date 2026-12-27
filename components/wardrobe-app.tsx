@@ -579,7 +579,29 @@ return (
             )}
           </button>
           </section>
+{user && favorites.length > 0 && (
+  <section className="favorite-list">
+    <div className="section-heading">
+      <div>
+        <span className="section-kicker">FAVORITES</span>
+        <h2>お気に入り地域</h2>
+      </div>
+    </div>
 
+    <div className="favorite-items">
+      {favorites.map((item) => (
+        <button
+          key={`${item.latitude}-${item.longitude}`}
+          className="button button-outline"
+          onClick={() => selectLocation(item)}
+        >
+          <MapPin size={15} />
+          {item.name}
+        </button>
+      ))}
+    </div>
+  </section>
+)}
           <footer className="app-footer">
             <span>服選びに、天気のヒントを。</span>
             <span>WEAR THE WEATHER <span className="footer-dot">·</span> OPEN-METEO</span>
