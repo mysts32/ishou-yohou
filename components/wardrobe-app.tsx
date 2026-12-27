@@ -545,4 +545,5 @@ return (
     {authMode && <AuthNotice mode={authMode} onChange={setAuthMode}/>}
   </div>
 )
+}
 
