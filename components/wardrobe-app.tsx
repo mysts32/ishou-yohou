@@ -97,18 +97,23 @@ function LocationDialog({ onClose, onSelect }: { onClose: () => void; onSelect: 
 }
 
 
+
 function Header({
   onLogin,
   user,
   onLogout,
+  page,
+  setPage,
 }: {
   onLogin: () => void
   user: { id: string; email?: string } | null
   onLogout: () => void
+  page: string
+  setPage: (page: string) => void
 }) {
   return (
     <header className="site-header">
-      <a className="brand" href="/">
+      <a className="brand" href="/" onClick={() => setPage('home')}>
         <span className="brand-mark">
           <CloudSun size={21} />
         </span>
@@ -117,6 +122,23 @@ function Header({
           <small>WEAR THE WEATHER</small>
         </span>
       </a>
+
+      <nav className="header-nav">
+        <button
+          type="button"
+          className={page === 'home' ? 'active' : ''}
+          onClick={() => setPage('home')}
+        >
+          今日の予報
+        </button>
+        <button
+          type="button"
+          className={page === 'favorites' ? 'active' : ''}
+          onClick={() => setPage('favorites')}
+        >
+          お気に入り
+        </button>
+      </nav>
 
       {user ? (
         <div className="login-link">
