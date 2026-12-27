@@ -190,5 +190,22 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   border-radius: 8px;
   background: #fdf2f0;
   color: #955347;
-  font-size: 12px;
+}
+
+/* お気に入り一覧 */
+.favorite-list {
+  margin-top: 32px;
+}
+
+.favorite-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.favorite-items button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
