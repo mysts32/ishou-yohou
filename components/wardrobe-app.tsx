@@ -428,7 +428,13 @@ export default function WardrobeApp() {
   }, [forecast])
 
   const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
-  const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
+  const dateLabel = new Intl.DateTimeFormat('ja-JP', {
+  month: 'long',
+  day: 'numeric',
+  weekday: 'long',
+  timeZone: 'Asia/Tokyo',
+}).format(new Date())
+
   const high = forecast?.daily?.temperature_2m_max?.[0]
   const low = forecast?.daily?.temperature_2m_min?.[0]
   const rain = forecast?.daily?.precipitation_probability_max?.[0]
