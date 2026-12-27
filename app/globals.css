@@ -202,3 +202,12 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .temperature-range strong { font-size: 52px; }
   .location-admin { display: none; }
 }
+
+.favorite-message {
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f0f7f2;
+  color: #356b48;
+  font-size: 14px;
+}
