@@ -229,6 +229,17 @@ export default function WardrobeApp() {
     finally { setLoading(false) }
   }, [])
   useEffect(() => { fetchForecast(location) }, [location, fetchForecast])
+    const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut()
+
+    if (error) {
+      console.error('ログアウトに失敗しました:', error.message)
+      return
+    }
+
+    setAuthMode(null)
+    setPage('home')
+  }
   const suggestion = useMemo(() => {
     const high = forecast?.daily?.temperature_2m_max?.[0]
     const low = forecast?.daily?.temperature_2m_min?.[0]
