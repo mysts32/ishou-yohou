@@ -188,7 +188,34 @@ export default function WardrobeApp() {
   const [favorites, setFavorites] = useState<Location[]>([])
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
-  useEffect(() => { try { const saved = localStorage.getItem('wardrobe-location-v1'); if (saved) setLocation(JSON.parse(saved)) } catch { /* Ignore malformed local preference. */ } }, [])
+    useEffect(() => {
+    let mounted = true
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (mounted) {
+        setUser(session?.user ? {
+          id: session.user.id,
+          email: session.user.email,
+        } : null)
+        setAuthLoading(false)
+      }
+    })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ? {
+        id: session.user.id,
+        email: session.user.email,
+      } : null)
+      setAuthLoading(false)
+    })
+
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
+  }, [])
   const fetchForecast = useCallback(async (place: Location) => {
     setLoading(true); setError('')
     try {
