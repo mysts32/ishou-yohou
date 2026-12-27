@@ -606,7 +606,7 @@ return (
           <div className="favorites-panel">
             {favorites.length ? (
               favorites.map((item) => (
-                <div className="favorite-row" key={item.latitude}>
+                  <div className="favorite-row" key={`${item.latitude}-${item.longitude}`}>
                   <span className="fav-pin"><MapPin size={18}/></span>
                   <span className="fav-name">
                     <strong>{item.name}</strong>
