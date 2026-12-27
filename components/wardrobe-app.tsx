@@ -596,12 +596,19 @@ return (
                 <small>お気に入りに登録して、いつでもすぐにチェック。</small>
               </span>
             </div>
-            <button
-              className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'}
-             onClick={() => isFavorite ? handleRemoveFavorite(location) : handleAddFavorite()}
-            >
-              {isFavorite ? <><Check size={16}/>登録済み</> : <><Bookmark size={15}/>お気に入りに追加</>}
-            </button>
+          <button
+  className={isFavorite ? 'button button-outline saved-button' : 'button button-primary'}
+  onClick={() => isFavorite ? handleRemoveFavorite(location) : handleAddFavorite()}
+  disabled={favoriteLoading}
+>
+  {favoriteLoading ? (
+    '登録中…'
+  ) : isFavorite ? (
+    <><Check size={16}/>登録済み</>
+  ) : (
+    <><Bookmark size={15}/>お気に入りに追加</>
+  )}
+</button>
           </section>
 
           <footer className="app-footer">
