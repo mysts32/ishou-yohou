@@ -419,11 +419,13 @@ export default function WardrobeApp() {
 
 return (
   <div className="app-shell">
-    <Header
-      onLogin={() => setAuthMode('login')}
-      user={user}
-      onLogout={handleLogout}
-    />
+<Header
+  onLogin={() => setAuthMode('login')}
+  user={user}
+  onLogout={handleLogout}
+  page={page}
+  setPage={setPage}
+/>
     <main className="main-content">
       {favoriteError && (
         <p className="favorite-error" role="alert">
