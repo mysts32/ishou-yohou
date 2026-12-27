@@ -256,6 +256,7 @@ export default function WardrobeApp() {
   const [favoriteLoading, setFavoriteLoading] = useState(false)
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [page, setPage] = useState<'home' | 'favorites'>('home')
   const isFavorite = favorites.some(
     (item) => item.latitude === location.latitude && item.longitude === location.longitude
   )
