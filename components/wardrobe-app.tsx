@@ -388,10 +388,14 @@ const handleAddFavorite = async () => {
   }
 }
 
-  // お気に入りから削除
-  const handleRemoveFavorite = async (place: Location) => {
-    if (!user) return
+// お気に入りから削除
+const handleRemoveFavorite = async (place: Location) => {
+  if (!user || favoriteLoading) return
 
+  setFavoriteLoading(true)
+  setFavoriteMessage('')
+
+  try {
     const { error } = await supabase
       .from('favorite_locations')
       .delete()
@@ -414,7 +418,10 @@ const handleAddFavorite = async () => {
     )
 
     setFavoriteMessage('お気に入りから削除しました。')
+  } finally {
+    setFavoriteLoading(false)
   }
+
   const suggestion = useMemo(() => {
     const high = forecast?.daily?.temperature_2m_max?.[0]
     const low = forecast?.daily?.temperature_2m_min?.[0]
@@ -429,7 +436,40 @@ const handleAddFavorite = async () => {
     }
     return getSuggestion(high, low, typeof rain === 'number' && Number.isFinite(rain) ? rain : 0)
   }, [forecast])
-  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
+  const // お気に入りから削除
+const handleRemoveFavorite = async (place: Location) => {
+  if (!user || favoriteLoading) return
+
+  setFavoriteLoading(true)
+  setFavoriteMessage('')
+
+  try {
+    const { error } = await supabase
+      .from('favorite_locations')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('latitude', place.latitude)
+      .eq('longitude', place.longitude)
+
+    if (error) {
+      console.error('お気に入りの削除に失敗しました:', error.message)
+      setFavoriteMessage('お気に入りを削除できませんでした。')
+      return
+    }
+
+    setFavorites((current) =>
+      current.filter(
+        (item) =>
+          item.latitude !== place.latitude ||
+          item.longitude !== place.longitude
+      )
+    )
+
+    setFavoriteMessage('お気に入りから削除しました。')
+  } finally {
+    setFavoriteLoading(false)
+  }
+selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
   const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
   const high = forecast?.daily?.temperature_2m_max?.[0]
   const low = forecast?.daily?.temperature_2m_min?.[0]
