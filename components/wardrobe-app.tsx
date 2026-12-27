@@ -296,13 +296,14 @@ export default function WardrobeApp() {
       return
     }
 
+    const userId = user.id
     let mounted = true
 
     async function loadFavorites() {
       const { data, error } = await supabase
         .from('favorite_locations')
         .select('location_name, latitude, longitude')
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
 
 if (error) {
   console.error('お気に入りの取得に失敗しました:', error.message)
@@ -388,40 +389,6 @@ const handleAddFavorite = async () => {
   }
 }
 
-// お気に入りから削除
-const handleRemoveFavorite = async (place: Location) => {
-  if (!user || favoriteLoading) return
-
-  setFavoriteLoading(true)
-  setFavoriteMessage('')
-
-  try {
-    const { error } = await supabase
-      .from('favorite_locations')
-      .delete()
-      .eq('user_id', user.id)
-      .eq('latitude', place.latitude)
-      .eq('longitude', place.longitude)
-
-    if (error) {
-      console.error('お気に入りの削除に失敗しました:', error.message)
-      setFavoriteMessage('お気に入りを削除できませんでした。')
-      return
-    }
-
-    setFavorites((current) =>
-      current.filter(
-        (item) =>
-          item.latitude !== place.latitude ||
-          item.longitude !== place.longitude
-      )
-    )
-
-    setFavoriteMessage('お気に入りから削除しました。')
-  } finally {
-    setFavoriteLoading(false)
-  }
-
   const suggestion = useMemo(() => {
     const high = forecast?.daily?.temperature_2m_max?.[0]
     const low = forecast?.daily?.temperature_2m_min?.[0]
@@ -436,40 +403,43 @@ const handleRemoveFavorite = async (place: Location) => {
     }
     return getSuggestion(high, low, typeof rain === 'number' && Number.isFinite(rain) ? rain : 0)
   }, [forecast])
-  const // お気に入りから削除
-const handleRemoveFavorite = async (place: Location) => {
-  if (!user || favoriteLoading) return
 
-  setFavoriteLoading(true)
-  setFavoriteMessage('')
+  // お気に入りから削除
+  const handleRemoveFavorite = async (place: Location) => {
+    if (!user || favoriteLoading) return
 
-  try {
-    const { error } = await supabase
-      .from('favorite_locations')
-      .delete()
-      .eq('user_id', user.id)
-      .eq('latitude', place.latitude)
-      .eq('longitude', place.longitude)
+    setFavoriteLoading(true)
+    setFavoriteMessage('')
 
-    if (error) {
-      console.error('お気に入りの削除に失敗しました:', error.message)
-      setFavoriteMessage('お気に入りを削除できませんでした。')
-      return
-    }
+    try {
+      const { error } = await supabase
+        .from('favorite_locations')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('latitude', place.latitude)
+        .eq('longitude', place.longitude)
 
-    setFavorites((current) =>
-      current.filter(
-        (item) =>
-          item.latitude !== place.latitude ||
-          item.longitude !== place.longitude
+      if (error) {
+        console.error('お気に入りの削除に失敗しました:', error.message)
+        setFavoriteMessage('お気に入りを削除できませんでした。')
+        return
+      }
+
+      setFavorites((current) =>
+        current.filter(
+          (item) =>
+            item.latitude !== place.latitude ||
+            item.longitude !== place.longitude
+        )
       )
-    )
 
-    setFavoriteMessage('お気に入りから削除しました。')
-  } finally {
-    setFavoriteLoading(false)
+      setFavoriteMessage('お気に入りから削除しました。')
+    } finally {
+      setFavoriteLoading(false)
+    }
   }
-selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
+
+  const selectLocation = (place: Location) => { setLocation(place); try { localStorage.setItem('wardrobe-location-v1', JSON.stringify(place)) } catch { /* Storage may be unavailable. */ } setShowLocation(false); setPage('home') }
   const dateLabel = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())
   const high = forecast?.daily?.temperature_2m_max?.[0]
   const low = forecast?.daily?.temperature_2m_min?.[0]
