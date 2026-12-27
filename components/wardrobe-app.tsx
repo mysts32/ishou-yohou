@@ -96,8 +96,77 @@ function LocationDialog({ onClose, onSelect }: { onClose: () => void; onSelect: 
   return <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="location-dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div className="dialog-head"><div><span className="eyebrow">LOCATION</span><h2 id="dialog-title">地域を設定</h2></div><button className="icon-button" aria-label="閉じる" onClick={onClose}><X size={19}/></button></div><form className="search-form" onSubmit={search}><label className="sr-only" htmlFor="location-search">地域名</label><Search size={18}/><input id="location-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="都市名・地域名を入力" autoFocus/><button className="button button-primary" disabled={loading}>{loading ? '検索中…' : '検索'}</button></form>{error && <p className="inline-error" role="status">{error}</p>}<div className="search-results">{results.map((item) => <button className="result-row" key={`${item.latitude}-${item.longitude}`} onClick={() => onSelect(item)}><MapPin size={17}/><span><strong>{item.name}</strong><small>{[item.admin1, item.country].filter(Boolean).join(' · ')}</small></span><span className="result-arrow">→</span></button>)}</div><p className="dialog-footnote">地域データ：Open-Meteo Geocoding API</p></section></div>
 }
 
-function Header({ page, setPage, onLogin }: { page: string; setPage: (page: string) => void; onLogin: () => void }) {
-  return <header className="site-header"><a className="brand" href="#home" onClick={(e) => { e.preventDefault(); setPage('home') }}><span className="brand-mark"><CloudSun size={21}/></span><span>衣装予報<small>WEAR THE WEATHER</small></span></a><nav className="main-nav" aria-label="メインナビゲーション"><button className={page === 'home' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('home')}>今日の予報</button><button className={page === 'favorites' ? 'nav-link active' : 'nav-link'} onClick={() => setPage('favorites')}>お気に入り</button></nav><button className="login-link" onClick={onLogin}><span className="avatar">M</span><span>ログイン</span><ChevronDown size={14}/></button><button className="mobile-menu" aria-label="メニュー"><Menu size={21}/></button></header>
+
+function Header({
+  page,
+  setPage,
+  onLogin,
+  user,
+  onLogout,
+}: {
+  page: string
+  setPage: (page: string) => void
+  onLogin: () => void
+  user: { id: string; email?: string } | null
+  onLogout: () => void
+}) {
+  return (
+    <header className="site-header">
+      <a
+        className="brand"
+        href="#home"
+        onClick={(e) => {
+          e.preventDefault()
+          setPage('home')
+        }}
+      >
+        <span className="brand-mark">
+          <CloudSun size={21} />
+        </span>
+        <span>
+          衣装予報
+          <small>WEAR THE WEATHER</small>
+        </span>
+      </a>
+
+      <nav className="main-nav" aria-label="メインナビゲーション">
+        <button
+          className={page === 'home' ? 'nav-link active' : 'nav-link'}
+          onClick={() => setPage('home')}
+        >
+          今日の予報
+        </button>
+        <button
+          className={page === 'favorites' ? 'nav-link active' : 'nav-link'}
+          onClick={() => setPage('favorites')}
+        >
+          お気に入り
+        </button>
+      </nav>
+
+      {user ? (
+        <div className="login-link">
+          <span className="avatar">
+            {user.email?.charAt(0).toUpperCase() || 'U'}
+          </span>
+          <span>{user.email || 'ログイン中'}</span>
+          <button type="button" onClick={onLogout}>
+            ログアウト
+          </button>
+        </div>
+      ) : (
+        <button className="login-link" onClick={onLogin}>
+          <span className="avatar">M</span>
+          <span>ログイン</span>
+          <ChevronDown size={14} />
+        </button>
+      )}
+
+      <button className="mobile-menu" aria-label="メニュー">
+        <Menu size={21} />
+      </button>
+    </header>
+  )
 }
 
 
