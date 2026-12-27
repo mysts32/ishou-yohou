@@ -353,15 +353,19 @@ if (error) {
     setAuthMode(null)
     setPage('home')
   }
-    // お気に入りに追加
-  const handleAddFavorite = async () => {
-    if (!user) {
-      setAuthMode('login')
-      return
-    }
+  // お気に入りに追加
+const handleAddFavorite = async () => {
+  if (!user) {
+    setAuthMode('login')
+    return
+  }
 
-    if (isFavorite) return
+  if (isFavorite || favoriteLoading) return
 
+  setFavoriteLoading(true)
+  setFavoriteMessage('')
+
+  try {
     const { error } = await supabase
       .from('favorite_locations')
       .insert({
@@ -379,7 +383,10 @@ if (error) {
 
     setFavorites((current) => [...current, location])
     setFavoriteMessage('お気に入りに登録しました。')
+  } finally {
+    setFavoriteLoading(false)
   }
+}
 
   // お気に入りから削除
   const handleRemoveFavorite = async (place: Location) => {
