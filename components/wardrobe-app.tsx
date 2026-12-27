@@ -286,6 +286,45 @@ export default function WardrobeApp() {
       subscription.unsubscribe()
     }
   }, [])
+    // ログインユーザーのお気に入りを取得
+  useEffect(() => {
+    if (authLoading) return
+
+    if (!user) {
+      setFavorites([])
+      return
+    }
+
+    let mounted = true
+
+    async function loadFavorites() {
+      const { data, error } = await supabase
+        .from('favorite_locations')
+        .select('location_name, latitude, longitude')
+        .eq('user_id', user.id)
+
+      if (error) {
+        console.error('お気に入りの取得に失敗しました:', error.message)
+        return
+      }
+
+      if (mounted && data) {
+        setFavorites(
+          data.map((item) => ({
+            name: item.location_name,
+            latitude: item.latitude,
+            longitude: item.longitude,
+          }))
+        )
+      }
+    }
+
+    loadFavorites()
+
+    return () => {
+      mounted = false
+    }
+  }, [user, authLoading])
   const fetchForecast = useCallback(async (place: Location) => {
     setLoading(true); setError('')
     try {
