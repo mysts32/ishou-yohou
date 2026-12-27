@@ -613,7 +613,7 @@ return (
                   <button
                     className="icon-button"
                     aria-label={`${item.name}を削除`}
-                    onClick={() => setFavorites(favorites.filter((fav) => fav.latitude !== item.latitude))}
+                    onClick={() => handleRemoveFavorite(item)}
                   >
                     <X size={17}/>
                   </button>
