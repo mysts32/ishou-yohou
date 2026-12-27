@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Bookmark, Check, ChevronDown, CloudDrizzle, CloudSun, Heart, MapPin, Menu, RefreshCw, Search, Shirt, Sparkles, Sun, Umbrella, Wind, X } from 'lucide-react'
+import { supabase } from '@/lib/supabase'
 
 type Location = { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string }
 type Forecast = {
