@@ -448,17 +448,37 @@ function AuthNotice({
 }
 
 export default function WardrobeApp() {
+  // 現在選択している地域を管理する
   const [location, setLocation] = useState<Location>(defaultLocation);
+  // 天気予報の情報を管理する
   const [forecast, setForecast] = useState<Forecast | null>(null);
+  // 天気予報を読み込み中かどうかを管理する
   const [loading, setLoading] = useState(true);
+  // エラーメッセージを管理する
   const [error, setError] = useState("");
+  // 地域選択画面を表示するかどうかを管理する
   const [showLocation, setShowLocation] = useState(false);
+  // お気に入り追加用の地域検索画面を管理する
+  const [showAddFavoriteDialog, setShowAddFavoriteDialog] = useState(false);
+  // ログイン・新規登録画面の表示状態を管理する
   const [authMode, setAuthMode] = useState<"login" | "signup" | null>(null);
+  // 現在表示しているページを管理する
   const [page, setPage] = useState<Page>("home");
+  // お気に入りに登録した地域を管理する
   const [favorites, setFavorites] = useState<Location[]>([]);
+  // お気に入り機能のエラーメッセージを管理する
   const [favoriteError, setFavoriteError] = useState("");
+  // お気に入りの処理中かどうかを管理する
   const [favoriteLoading, setFavoriteLoading] = useState(false);
+  // 編集対象のお気に入り地域を管理するstate
+  const [editingFavorite, setEditingFavorite] = useState<Location | null>(null);
+  // 編集モーダルの表示・非表示を管理するstate
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  // 編集中の地域情報を管理するstate
+  const [editLocation, setEditLocation] = useState<Location | null>(null);
+  // ログイン中のユーザー情報を管理する
   const [user, setUser] = useState<{ id: string; email?: string } | null>(null);
+  // ログイン状態を確認中かどうかを管理する
   const [authLoading, setAuthLoading] = useState(true);
 
   // Gemini AIによる服装提案
@@ -664,19 +684,30 @@ export default function WardrobeApp() {
     setPage("home");
   };
 
+  // お気に入りの登録・削除を行う処理
   const toggleFavorite = async () => {
+    // ログインしていない場合はログイン画面を表示
     if (!user) {
       setAuthMode("login");
       return;
     }
+
+    // すでに処理中の場合は何もしない
     if (favoriteLoading) return;
 
+    // ログインユーザーのIDを取得
     const userId = user.id;
+
+    // 読み込み中にする
     setFavoriteLoading(true);
+
+    // エラーメッセージをリセット
     setFavoriteError("");
 
     try {
+      // お気に入り登録済みの場合は削除
       if (isFavorite) {
+        // Supabaseのデータを削除
         const { error } = await supabase
           .from("favorite_locations")
           .delete()
@@ -684,10 +715,14 @@ export default function WardrobeApp() {
           .eq("latitude", location.latitude)
           .eq("longitude", location.longitude);
 
+        // 削除に失敗した場合
         if (error) {
           console.error("お気に入りの削除に失敗しました:", error.message);
           setFavoriteError("お気に入りを削除できませんでした。");
+
+          // 削除に成功した場合
         } else {
+          // 画面のお気に入り一覧からも削除
           setFavorites((current) =>
             current.filter(
               (item) =>
@@ -696,7 +731,10 @@ export default function WardrobeApp() {
             ),
           );
         }
+
+        // お気に入り未登録の場合は追加
       } else {
+        // Supabaseに新しい地域を登録
         const { error } = await supabase.from("favorite_locations").insert({
           user_id: userId,
           location_name: location.name,
@@ -704,21 +742,201 @@ export default function WardrobeApp() {
           longitude: location.longitude,
         });
 
+        // 登録に失敗した場合
         if (error) {
           console.error("お気に入りの登録に失敗しました:", error.message);
           setFavoriteError("お気に入りを登録できませんでした。");
+
+          // 登録に成功した場合
         } else {
+          // 画面のお気に入り一覧にも追加
           setFavorites((current) => [...current, location]);
         }
       }
+
+      // 予期しないエラーが発生した場合
     } catch (error) {
       console.error("お気に入りの更新に失敗しました:", error);
       setFavoriteError("お気に入りを更新できませんでした。");
+
+      // 成功・失敗に関係なく最後に実行
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
+  // 検索した地域をお気に入りに追加する
+  const addFavoriteLocation = async (selectedLocation: Location) => {
+    // ログインしていない場合はログイン画面を表示する
+    if (!user) {
+      setAuthMode("login");
+      return;
+    }
+
+    // ほかのお気に入り処理中は実行しない
+    if (favoriteLoading) return;
+
+    // 同じ地域がすでに登録されていないか確認する
+    const alreadyFavorite = favorites.some(
+      (item) =>
+        item.latitude === selectedLocation.latitude &&
+        item.longitude === selectedLocation.longitude,
+    );
+
+    if (alreadyFavorite) {
+      setFavoriteError("この地域はすでにお気に入りに登録されています。");
+      setShowAddFavoriteDialog(false);
+      return;
+    }
+
+    setFavoriteLoading(true);
+    setFavoriteError("");
+
+    try {
+      // Supabaseにお気に入り地域を登録する
+      const { error } = await supabase.from("favorite_locations").insert({
+        user_id: user.id,
+        location_name: selectedLocation.name,
+        latitude: selectedLocation.latitude,
+        longitude: selectedLocation.longitude,
+      });
+
+      if (error) {
+        console.error("お気に入りの追加に失敗しました:", error.message);
+        setFavoriteError("お気に入りを登録できませんでした。");
+        setShowAddFavoriteDialog(false);
+        return;
+      }
+
+      // お気に入り一覧に追加する
+      setFavorites((current) => [...current, selectedLocation]);
+
+      // 登録後に検索画面を閉じる
+      setShowAddFavoriteDialog(false);
+    } catch (error) {
+      console.error("お気に入りの追加に失敗しました:", error);
+      setFavoriteError("お気に入りを登録できませんでした。");
+      setShowAddFavoriteDialog(false);
     } finally {
       setFavoriteLoading(false);
     }
   };
 
+  // お気に入り地域を削除する処理
+  const deleteFavorite = async (item: Location) => {
+    // ログインしていない場合は何もしない
+    if (!user) return;
+
+    // すでに処理中の場合は何もしない
+    if (favoriteLoading) return;
+
+    // 削除してよいか確認する
+    const confirmed = window.confirm(
+      `「${item.name}」をお気に入りから削除しますか？`,
+    );
+
+    if (!confirmed) return;
+
+    setFavoriteLoading(true);
+    setFavoriteError("");
+
+    try {
+      // Supabaseから対象の地域を削除
+      const { error } = await supabase
+        .from("favorite_locations")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("latitude", item.latitude)
+        .eq("longitude", item.longitude);
+
+      if (error) {
+        console.error("お気に入りの削除に失敗しました:", error.message);
+        setFavoriteError("お気に入りを削除できませんでした。");
+        return;
+      }
+
+      // 画面のお気に入り一覧からも削除
+      setFavorites((current) =>
+        current.filter(
+          (favorite) =>
+            favorite.latitude !== item.latitude ||
+            favorite.longitude !== item.longitude,
+        ),
+      );
+    } catch (error) {
+      console.error("お気に入りの削除に失敗しました:", error);
+      setFavoriteError("お気に入りを削除できませんでした。");
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
+
+  // お気に入りに登録した地域を編集する処理
+  const updateFavorite = async (selectedLocation: Location) => {
+    // 必要な情報がそろっていない場合は何もしない
+    if (!user || !editingFavorite) return;
+
+    // すでに処理中の場合は何もしない
+    if (favoriteLoading) return;
+
+    // 読み込み中にする
+    setFavoriteLoading(true);
+
+    // エラーメッセージをリセット
+    setFavoriteError("");
+
+    try {
+      // Supabaseのお気に入り地域を更新
+      const { error } = await supabase
+        .from("favorite_locations")
+        .update({
+          location_name: selectedLocation.name,
+          latitude: selectedLocation.latitude,
+          longitude: selectedLocation.longitude,
+        })
+        // 編集前の地域とログインユーザーIDで対象を指定
+        .eq("user_id", user.id)
+        .eq("latitude", editingFavorite.latitude)
+        .eq("longitude", editingFavorite.longitude);
+
+      // 更新に失敗した場合
+      if (error) {
+        console.error("お気に入りの編集に失敗しました:", error.message);
+        setFavoriteError("お気に入りを編集できませんでした。");
+        return;
+      }
+
+      // 画面のお気に入り一覧も更新
+      setFavorites((current) =>
+        current.map((item) =>
+          item.latitude === editingFavorite.latitude &&
+          item.longitude === editingFavorite.longitude
+            ? selectedLocation
+            : item,
+        ),
+      );
+
+      // 編集モーダルを閉じる
+      setShowEditDialog(false);
+
+      // 編集情報をリセット
+      setEditingFavorite(null);
+      setEditLocation(null);
+    } catch (error) {
+      // 予期しないエラーが発生した場合
+      console.error("お気に入りの編集に失敗しました:", error);
+      setFavoriteError("お気に入りを編集できませんでした。");
+    } finally {
+      // 成功・失敗に関係なく最後に実行
+      setFavoriteLoading(false);
+    }
+  };
+
+  // お気に入り地域の編集を開始する処理
+  const startEditFavorite = (item: Location) => {
+    setEditingFavorite(item);
+    setEditLocation(item);
+    setShowEditDialog(true);
+  };
   const selectLocation = (place: Location) => {
     setLocation(place);
     try {
@@ -1046,16 +1264,28 @@ export default function WardrobeApp() {
                   </div>
                 </div>
 
-                <div className="favorite-items">
+                <div className="favorite-items favorite-items-page">
                   {favorites.map((item) => (
-                    <button
+                    <div
                       key={`${item.latitude}-${item.longitude}`}
-                      className="button button-outline"
-                      onClick={() => selectLocation(item)}
+                      className="favorite-item"
                     >
-                      <MapPin size={15} />
-                      {item.name}
-                    </button>
+                      <button
+                        className="favorite-location"
+                        onClick={() => selectLocation(item)}
+                      >
+                        <MapPin size={15} />
+                        {item.name}
+                      </button>
+
+                      <button
+                        className="favorite-edit-button"
+                        onClick={() => deleteFavorite(item)}
+                        disabled={favoriteLoading}
+                      >
+                        削除
+                      </button>
+                    </div>
                   ))}
                 </div>
               </section>
@@ -1076,14 +1306,26 @@ export default function WardrobeApp() {
             {favorites.length > 0 ? (
               <div className="favorite-items">
                 {favorites.map((item) => (
-                  <button
+                  <div
                     key={`${item.latitude}-${item.longitude}`}
-                    className="button button-outline"
-                    onClick={() => selectLocation(item)}
+                    className="favorite-item"
                   >
-                    <MapPin size={15} />
-                    {item.name}
-                  </button>
+                    <button
+                      className="button button-outline"
+                      onClick={() => selectLocation(item)}
+                    >
+                      <MapPin size={15} />
+                      {item.name}
+                    </button>
+
+                    <button
+                      className="favorite-edit-button"
+                      onClick={() => deleteFavorite(item)}
+                      disabled={favoriteLoading}
+                    >
+                      削除
+                    </button>
+                  </div>
                 ))}
               </div>
             ) : (
@@ -1093,6 +1335,22 @@ export default function WardrobeApp() {
                   : "ログインすると、お気に入り地域を保存できます。"}
               </p>
             )}
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => {
+                if (!user) {
+                  setAuthMode("login");
+                  return;
+                }
+
+                setFavoriteError("");
+                setShowAddFavoriteDialog(true);
+              }}
+              disabled={favoriteLoading}
+            >
+              ＋ お気に入り地域を追加
+            </button>
           </section>
         )}
         <footer className="app-footer">
@@ -1107,6 +1365,25 @@ export default function WardrobeApp() {
         <LocationDialog
           onClose={() => setShowLocation(false)}
           onSelect={selectLocation}
+        />
+      )}
+      {showEditDialog && (
+        <LocationDialog
+          onClose={() => {
+            setShowEditDialog(false);
+            setEditingFavorite(null);
+            setEditLocation(null);
+          }}
+          onSelect={(selectedLocation) => {
+            setEditLocation(selectedLocation);
+            void updateFavorite(selectedLocation);
+          }}
+        />
+      )}
+      {showAddFavoriteDialog && (
+        <LocationDialog
+          onClose={() => setShowAddFavoriteDialog(false)}
+          onSelect={addFavoriteLocation}
         />
       )}
       {authMode && <AuthNotice mode={authMode} onChange={setAuthMode} />}
