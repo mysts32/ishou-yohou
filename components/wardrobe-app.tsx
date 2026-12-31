@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
 import {
   ArrowDown,
   ArrowUp,
@@ -128,48 +129,6 @@ const weatherNames: Record<number, string> = {
   82: "激しいにわか雨",
   95: "雷雨",
 };
-
-function getSuggestion(high: number, low: number, rain: number): Suggestion {
-  const layer =
-    low < 5
-      ? "ダウンコート"
-      : low < 11
-        ? "ウールコート"
-        : low < 16
-          ? "ジャケット"
-          : low < 21
-            ? "カーディガン"
-            : "羽織りなし";
-  const outfit =
-    high < 8
-      ? "あたたかいニットに、厚手のボトムスを合わせて。"
-      : high < 15
-        ? "薄手ニットと長袖トップスのレイヤードがおすすめ。"
-        : high < 21
-          ? "ブラウスやシャツに、軽やかなボトムスを。"
-          : "通気性のよい半袖トップスで涼しく。";
-  const reason =
-    low < 12
-      ? `朝晩は${Math.round(low)}°Cまで冷え込む予報。日中との寒暖差に備えて、脱ぎ着しやすい重ね着が安心です。`
-      : `日中は${Math.round(high)}°Cまで上がる見込み。気温に合わせて軽やかな素材を選ぶと快適に過ごせそう。`;
-  return {
-    outfit,
-    layer,
-    reason,
-    morning:
-      low < 12
-        ? "朝は冷えるので、アウターを忘れずに。"
-        : "朝は軽い羽織りがあると安心。",
-    noon:
-      high > 23
-        ? "日差しに備えて、涼しい素材を。"
-        : "日中はアウターを手に持って調整。",
-    evening:
-      low < 14
-        ? "帰り道は冷えそう。アウターを着て。"
-        : "夜も過ごしやすい気温になりそう。",
-  };
-}
 
 function WeatherIcon({
   code,
@@ -609,6 +568,87 @@ export default function WardrobeApp() {
   useEffect(() => {
     fetchForecast(location);
   }, [location, fetchForecast]);
+  // Gemini AIによる服装提案
+  const fetchAiSuggestion = useCallback(
+    async (signal: AbortSignal) => {
+      if (!forecast) return;
+
+      setAiSuggestion(null);
+      setAiError("");
+      setAiLoading(true);
+
+      try {
+        const hourlyTemps = forecast.hourly.temperature_2m;
+        const hourlyTimes = forecast.hourly.time;
+
+        const getPeriodTemp = (time: string) => {
+          const idx = hourlyTimes.findIndex(
+            (value) => value.slice(11, 16) === time,
+          );
+
+          const temp = idx >= 0 ? hourlyTemps[idx] : null;
+
+          return typeof temp === "number" ? Math.round(temp) : null;
+        };
+
+        const response = await fetch("/api/outfit", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          signal,
+          body: JSON.stringify({
+            weather:
+              weatherNames[forecast.daily.weather_code[0] ?? -1] || "くもり",
+            high: forecast.daily.temperature_2m_max[0],
+            low: forecast.daily.temperature_2m_min[0],
+            rain: forecast.daily.precipitation_probability_max[0],
+            morning: getPeriodTemp("08:00"),
+            afternoon: getPeriodTemp("13:00"),
+            evening: getPeriodTemp("20:00"),
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error("Gemini APIとの通信に失敗しました。");
+        }
+
+        const data = await response.json();
+
+        setAiSuggestion({
+          outfit: data.outfit,
+          layer: data.layer,
+          reason: data.reason,
+          morning: data.periods.morning,
+          noon: data.periods.afternoon,
+          evening: data.periods.evening,
+        });
+      } catch (error) {
+        if (signal.aborted) return;
+
+        console.error("AI outfit error:", error);
+        setAiError("服装提案を取得できませんでした。再度お試しください。");
+      } finally {
+        if (!signal.aborted) {
+          setAiLoading(false);
+        }
+      }
+    },
+    [forecast],
+  );
+
+  useEffect(() => {
+    if (!forecast) return;
+
+    const controller = new AbortController();
+
+    fetchAiSuggestion(controller.signal);
+
+    return () => {
+      controller.abort();
+    };
+  }, [forecast, fetchAiSuggestion, aiRetry]);
+
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
 
@@ -676,25 +716,6 @@ export default function WardrobeApp() {
     }
   };
 
-  const suggestion = useMemo(() => {
-    const high = forecast?.daily?.temperature_2m_max?.[0];
-    const low = forecast?.daily?.temperature_2m_min?.[0];
-    const rain = forecast?.daily?.precipitation_probability_max?.[0];
-    if (
-      typeof high !== "number" ||
-      typeof low !== "number" ||
-      !Number.isFinite(high) ||
-      !Number.isFinite(low)
-    ) {
-      return getSuggestion(19, 11, 20);
-    }
-    return getSuggestion(
-      high,
-      low,
-      typeof rain === "number" && Number.isFinite(rain) ? rain : 0,
-    );
-  }, [forecast]);
-
   const selectLocation = (place: Location) => {
     setLocation(place);
     try {
@@ -717,11 +738,28 @@ export default function WardrobeApp() {
   const rain = forecast?.daily?.precipitation_probability_max?.[0];
   const hourlyTemps = forecast?.hourly?.temperature_2m ?? [];
   const hourlyTimes = forecast?.hourly?.time ?? [];
+
   const periods = [
-    { label: "朝", time: "08:00", advice: suggestion.morning, icon: "morning" },
-    { label: "昼", time: "13:00", advice: suggestion.noon, icon: "noon" },
-    { label: "夜", time: "20:00", advice: suggestion.evening, icon: "evening" },
+    {
+      label: "朝",
+      time: "08:00",
+      advice: aiSuggestion?.morning ?? "提案を準備中です",
+      icon: "morning",
+    },
+    {
+      label: "昼",
+      time: "13:00",
+      advice: aiSuggestion?.noon ?? "提案を準備中です",
+      icon: "noon",
+    },
+    {
+      label: "夜",
+      time: "20:00",
+      advice: aiSuggestion?.evening ?? "提案を準備中です",
+      icon: "evening",
+    },
   ];
+
   const periodTemp = (time: string) => {
     const idx = hourlyTimes.findIndex((value) => value.slice(11, 16) === time);
     const temp = idx >= 0 ? hourlyTemps[idx] : null;
@@ -846,7 +884,6 @@ export default function WardrobeApp() {
                   <span className="live-dot" /> Open-Meteo · {location.name}
                 </div>
               </article>
-
               <article className="outfit-card">
                 <div className="outfit-head">
                   <div>
@@ -858,33 +895,63 @@ export default function WardrobeApp() {
                     STYLE NOTE
                   </span>
                 </div>
+
+                {aiLoading && (
+                  <p className="setup-note" role="status">
+                    <Sparkles size={14} />
+                    今日の天気に合わせて服装を考えています...
+                  </p>
+                )}
+
+                {aiError && (
+                  <div className="error-banner" role="alert">
+                    <span>{aiError}</span>
+                    <button
+                      className="button button-outline"
+                      onClick={() => setAiRetry((current) => current + 1)}
+                    >
+                      <RefreshCw size={15} />
+                      再試行
+                    </button>
+                  </div>
+                )}
+
                 <div className="outfit-feature">
                   <div className="hanger-icon">
                     <Shirt size={30} strokeWidth={1.4} />
                   </div>
                   <div>
                     <span className="feature-label">COORDINATE</span>
-                    <p className="outfit-copy">{suggestion.outfit}</p>
+                    <p className="outfit-copy">
+                      {aiSuggestion?.outfit ?? "提案を準備中です"}
+                    </p>
                   </div>
                 </div>
+
                 <div className="outerwear-row">
                   <div className="outerwear-icon">
                     <Wind size={18} />
                   </div>
                   <div>
                     <span className="feature-label">おすすめのアウター</span>
-                    <strong>{suggestion.layer}</strong>
+                    <strong>{aiSuggestion?.layer ?? "提案を準備中です"}</strong>
                   </div>
                   <span className="layer-status">
-                    {suggestion.layer === "羽織りなし" ? "不要" : "あると安心"}
+                    {aiSuggestion
+                      ? aiSuggestion.layer === "羽織りなし"
+                        ? "不要"
+                        : "あると安心"
+                      : "—"}
                   </span>
                 </div>
+
                 <div className="reason-box">
                   <span className="reason-mark">
                     <Sparkles size={14} />
                   </span>
-                  <p>{suggestion.reason}</p>
+                  <p>{aiSuggestion?.reason ?? "提案を準備中です"}</p>
                 </div>
+
                 <div className="suggestion-note">
                   気温に合わせたスタイルの目安です
                 </div>
