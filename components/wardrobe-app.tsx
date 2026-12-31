@@ -337,6 +337,9 @@ function AuthNotice({
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
+          options: {
+            emailRedirectTo: "https://ishou-yohou.vercel.app",
+          },
         });
 
         if (error) throw error;
